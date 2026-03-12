@@ -1,0 +1,406 @@
+<!-- static/index.html -->
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Feeder UI New</title>
+    <style>
+      .energized { opacity: 1.0; }
+      .dead { opacity: 1.0; }
+      .open { stroke-dasharray: 6 4; }
+
+      .faulted {
+        stroke: red !important;
+        stroke-width: 4 !important;
+        stroke-dasharray: 6 14;
+      }
+
+      /* NEW: fault indication should be less "loud" on dead wires */
+      [data-edge].faulted.dead {
+        opacity: 0.35; /* tweak to taste */
+      }
+
+      [data-edge][data-source="1"] { stroke: #00e5ff !important; }
+      [data-edge][data-source="2"] { stroke: #00ff7f !important; }
+      [data-edge][data-source="3"] { stroke: #ffd400 !important;}
+
+      .custom-menu {
+        display: none;
+        position: absolute;
+        background-color: #fff;
+        border: 1px solid #ccc;
+        box-shadow: 2px 2px 6px rgba(0,0,0,0.3);
+        list-style: none;
+        padding: 0;
+        margin: 0;
+        z-index: 1000;
+      }
+
+      .custom-menu ul {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+      }
+
+      .custom-menu button {
+        background: none;
+        width: 100%;
+        text-align: left;
+        cursor: pointer;
+        display: block;
+        padding: 10px 15px;
+        color: #333;
+        border: none;
+      }
+
+      .custom-menu button:hover {
+        background-color: #f2f2f2;
+      }
+
+      .layout {
+        display: flex;
+        height: 100vh;
+      }
+
+      .left-panel {
+        flex: 0 0 50%;
+        background: black;
+        padding: 8px;
+      }
+
+      .right-panel {
+        flex: 1;
+        padding: 12px;
+        background: #1a1a1a;
+        color: #00ff7f;
+        overflow-y: auto;
+        font-family: monospace;
+        line-height: 1.4;
+        border-left: 2px solid #333;
+      }
+
+      .right-panel h3 {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        background: #1a1a1a;
+        margin: 0 0 8px 0;
+        font-weight: 500;
+        padding: 8px 0;
+      }
+
+      .right-panel pre {
+        max-width: 120ch;
+        margin: 0;
+        white-space: pre-wrap;
+      }
+
+
+    </style>
+  </head>
+  <body>
+  <div class="layout">
+    <div class="left-panel">
+      <button id="run">Run BFS</button>
+      <div id="svgHost"></div>
+    </div>
+
+    <div class="right-panel">
+      <h3>BFS Results</h3>
+      <pre id="bfsResults">(Click "Run BFS" to populate)</pre>
+    </div>
+  </div>
+
+  <div id="customMenu" class="custom-menu">
+    <ul>
+      <li><button data-action="fault">Insert Fault</button></li>
+      <li><button data-action="clearFault">Remove Fault</button></li>
+      <li><button data-action="work">Planned Work Zone</button></li>
+    </ul>
+  </div>
+  </body>
+  </html>
+
+    <script>
+      const edgeState = {};
+      const startNodeDefault = "HB11.Bus";
+      let menuTargetEdgeId = null;
+      let selectedFaultEdge = null;
+
+      // make maps global so both functions can use them
+      let edgeMap = new Map();
+      let nodeMap = new Map();
+
+      async function loadSvgAndState() {
+        // 1) Load SVG
+        const svgRes = await fetch("/test.svg");
+        console.log("SVG status:", svgRes.status, svgRes.url);
+
+        const svgText = await svgRes.text();
+        console.log("SVG first 80 chars:", svgText.slice(0, 80));
+
+        if (!svgRes.ok) throw new Error(`SVG fetch failed: ${svgRes.status}`);
+
+        document.getElementById("svgHost").innerHTML = svgText;
+
+        const edgeEls = document.querySelectorAll("[data-edge]");
+        console.log("edges found:", edgeEls.length);
+
+        if (!edgeEls.length) {
+          throw new Error("No [data-edge] elements found in injected SVG.");
+        }
+
+        // 2) Build maps
+        edgeMap = new Map();
+        document.querySelectorAll("[data-edge]").forEach(el => {
+          const edgeId = el.getAttribute("data-edge");
+          edgeMap.set(edgeId, el);
+        });
+
+        nodeMap = new Map();
+        document.querySelectorAll(".node").forEach(el => {
+          const nodeId = el.getAttribute("id");
+          nodeMap.set(nodeId, el);
+        });
+
+        // 3) Fetch initial backend state
+        const data = await fetch("/state").then(r => r.json());
+        const backendState = data.state || {};
+
+        // 4) Apply backend state to edges
+        for (const [edgeId, el] of edgeMap) {
+          const state = backendState[edgeId] || "closed";
+          edgeState[edgeId] = state;
+          el.classList.toggle("open", state === "open");
+          el.classList.toggle("faulted", state === "faulted"); // safe if backend ever sends it
+        }
+
+        // Attach left-click toggles
+        for (const [edgeId, el] of edgeMap) {
+          el.addEventListener("click", (e) => {
+            // If it's faulted, ignore left-click open/close toggles (optional safety)
+            if (edgeState[edgeId] === "faulted") return;
+
+            const cur = edgeState[edgeId] || "closed";
+            const next = (cur === "closed") ? "open" : "closed";
+            edgeState[edgeId] = next;
+
+            el.classList.toggle("open", next === "open");
+          });
+        }
+
+        // Attach right-click toggles
+        const customMenu = document.getElementById("customMenu");
+        for (const [edgeId, el] of edgeMap) {
+          el.addEventListener("contextmenu", (e) => {
+            e.preventDefault();
+
+            menuTargetEdgeId = edgeId;
+            console.log(menuTargetEdgeId);
+            customMenu.style.top = `${e.pageY}px`;
+            customMenu.style.left = `${e.pageX}px`;
+            customMenu.style.display = "block";
+          });
+        }
+
+        // Menu button actions (single handler)
+        document.addEventListener("click", (e) => {
+          const customMenu = document.getElementById("customMenu");
+          const btn = e.target.closest("button");
+
+          // Clicked a menu item
+          if (btn && customMenu.contains(btn)) {
+            const action = btn.dataset.action;
+            console.log(action, menuTargetEdgeId);
+            customMenu.style.display = "none";
+
+            const el = edgeMap.get(menuTargetEdgeId);
+            if (!el) return;
+
+            if (action === "fault") {
+              selectedFaultEdge = menuTargetEdgeId;
+              edgeState[menuTargetEdgeId] = "faulted";
+              el.classList.add("faulted");
+              // If it was open, you can decide whether to force closed.
+              // edgeState[menuTargetEdgeId] = "faulted";
+              // el.classList.remove("open");
+              return;
+            }
+
+            // NEW: remove fault
+            if (action === "clearFault") {
+              // choose what "clearing" means; most consistent is "closed"
+              edgeState[menuTargetEdgeId] = "closed";
+              el.classList.remove("faulted");
+
+              if (selectedFaultEdge === menuTargetEdgeId) {
+                selectedFaultEdge = null;
+              }
+
+              return;
+            }
+
+            // placeholder for work zone later
+            if (action === "work") {
+              console.log("work zone (not implemented yet)");
+              return;
+            }
+          }
+
+          // Clicked outside the menu: hide it
+          if (!document.getElementById("customMenu").contains(e.target)) {
+            document.getElementById("customMenu").style.display = "none";
+          }
+        });
+      }
+
+      loadSvgAndState().catch(err => console.error("Init error:", err));
+
+      document.getElementById("run").addEventListener("click", async () => {
+        const res = await fetch("/analyze", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            start_node: startNodeDefault,
+            edge_state: edgeState,
+            target_edge: selectedFaultEdge
+          })
+        });
+
+        console.log("ANALYZE status:", res.status);
+
+        if (!res.ok) {
+          const txt = await res.text();
+          throw new Error(`Analyze failed: ${res.status}\n${txt}`);
+        }
+
+        const data = await res.json();
+        console.log("FULL RESPONSE:", data);
+
+        const lines = [];
+
+        const energizedArr = data.energized_nodes ?? [];
+        const energizedSet = new Set(energizedArr);
+        const sourcesHit  = data.sources_hit ?? [];
+        const sourceOf = data.source_of ?? {};
+
+        lines.push(`Energized nodes (${energizedArr.length}):`);
+        lines.push(energizedArr.join(", "));
+        lines.push(`Sources hit: ${sourcesHit.join(", ")}`);
+
+        const frontierEdges = data.frontier_edges ?? [];
+        lines.push(`Frontier edges (${frontierEdges.length}):`);
+        frontierEdges.forEach(e => {
+          lines.push(`  ${Array.isArray(e) ? e.join(" - ") : String(e)}`);
+        });
+
+        const deEnergized = data.deenergized ?? [];
+        lines.push("");
+        lines.push(`De-energized nodes (${deEnergized.length}):`);
+        deEnergized.forEach(n => lines.push(`  ${n}`));
+
+        lines.push("");
+        lines.push("Fault → Source Isolation:");
+        lines.push((data.fault_isolation?.isolation_edges ?? []).join(", "));
+
+        const alt = data.alt_isolation ?? {};
+
+        for (const [altsrc, sides] of Object.entries(alt)) {
+          for (const side of ["u", "v"]) {
+            const obj = sides?.[side];
+            if (!obj) continue;
+
+            const edges = obj.isolation_edges ?? [];
+            const reached = obj.reached_source === true;
+
+            // Skip if no isolation edges or source not reached
+            if (edges.length === 0 || !reached) continue;
+
+            lines.push("");
+            lines.push(`${altsrc} ${side.toUpperCase()} (${edges.length})`);
+            lines.push(edges.join(", "));
+          }
+        }
+
+        const switching = data.switching ?? [];
+        lines.push("");
+        lines.push("Switching Plan:");
+        if (switching.length > 0) {
+          switching.forEach(s => lines.push(s));
+        } else {
+          lines.push("  No switching actions.");
+        }
+
+        // Regions (handle either shape)
+        const regionsObj = data.regions ?? {};
+
+        lines.push("");
+        lines.push("Regions:");
+
+        for (const [rid, nodesRaw] of Object.entries(regionsObj)) {
+          const nodes =
+            Array.isArray(nodesRaw) ? nodesRaw :
+            (nodesRaw && typeof nodesRaw === "object") ? Object.keys(nodesRaw) :
+            (nodesRaw == null) ? [] :
+            [String(nodesRaw)];
+
+          lines.push(`  Region ${rid} (${nodes.length}): ${nodes.join(", ")}`);
+        }
+
+        const objRegions = {}; // node -> regionId
+        for (const [rid, nodesRaw] of Object.entries(regionsObj)) {
+          const nodes =
+            Array.isArray(nodesRaw) ? nodesRaw :
+            (nodesRaw && typeof nodesRaw === "object") ? Object.keys(nodesRaw) :
+            (nodesRaw == null) ? [] :
+            [String(nodesRaw)];
+
+          for (const n of nodes) objRegions[n] = rid;
+        }
+
+        // paint edges energized/dead/open/faulted
+        for (const [edgeId, el] of edgeMap) {
+          const [u, v] = edgeId.split("|");
+          const bothHot = energizedSet.has(u) && energizedSet.has(v);
+
+          const isOpen = (edgeState?.[edgeId] === "open");
+          el.classList.toggle("open", isOpen);
+
+          const isFaulted = (edgeState?.[edgeId] === "faulted");
+          el.classList.toggle("faulted", isFaulted);
+
+          // always keep energized/dead accurate even if faulted
+          el.classList.toggle("energized", bothHot);
+          el.classList.toggle("dead", !bothHot);
+
+          // If faulted, don't apply region coloring
+          if (isFaulted) {
+            delete el.dataset.source;
+            continue;
+          }
+
+          if (bothHot && !isOpen) {
+            const ru = objRegions[u] ?? "";
+            const rv = objRegions[v] ?? "";
+            if (ru && ru === rv) {
+              el.dataset.source = ru;
+            } else {
+              delete el.dataset.source;
+            }
+          } else {
+            delete el.dataset.source;
+          }
+        }
+
+        // paint nodes energized/dead
+        for (const [nodeId, el] of nodeMap) {
+          const hot = energizedSet.has(nodeId);
+          el.classList.toggle("energized", hot);
+          el.classList.toggle("dead", !hot);
+        }
+
+        document.getElementById("bfsResults").textContent = lines.join("\n");
+      });
+    </script>
+  </body>
+</html>

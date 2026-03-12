@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1120">
+<title>Hunterwood B11 Feeder</title>
+<rect width="100%" height="100%" fill="black" />
+
+<style>
+  .edge {
+    stroke: white;
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: filter 0.12s ease, stroke-width 0.12s ease;
+    pointer-events: stroke;
+  }
+  .edge:hover {
+    filter: drop-shadow(0px 0px 4px rgba(0,0,0,0.55));
+    stroke-width: 5;
+  }
+</style>
+
+<line class="edge" x1="80" y1="80" x2="80" y2="200" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" data-edge="A|Bus"/>
+<line class="edge" x1="80" y1="200" x2="80" y2="320" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" data-edge="A|B"/>
+<line class="edge" x1="80" y1="320" x2="80" y2="440" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" data-edge="B|C"/>
+<line class="edge" x1="80" y1="440" x2="80" y2="560" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" data-edge="C|D"/>
+<line class="edge" x1="80" y1="560" x2="200" y2="680" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" data-edge="D|E"/>
+<line class="edge" x1="200" y1="680" x2="80" y2="800" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" data-edge="E|F"/>
+<line class="edge" x1="80" y1="800" x2="80" y2="920" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" data-edge="F|G"/>
+<line class="edge" x1="80" y1="920" x2="80" y2="1040" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" data-edge="G|Tie1"/>
+<line class="edge" x1="200" y1="680" x2="320" y2="680" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" data-edge="E|E1"/>
+<line class="edge" x1="320" y1="680" x2="440" y2="680" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" data-edge="E1|E2"/>
+<line class="edge" x1="440" y1="680" x2="560" y2="680" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" data-edge="E2|E3"/>
+<line class="edge" x1="560" y1="680" x2="680" y2="680" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" data-edge="E3|E4"/>
+<line class="edge" x1="680" y1="680" x2="800" y2="680" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" data-edge="E4|E5"/>
+<line class="edge" x1="800" y1="680" x2="920" y2="680" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" data-edge="E5|Tie2"/>
+<circle cx="80" cy="80" r="6" fill="white" id="Bus" data-type="wire" ><title> Node: Bus 
+ Component: wire </title> </circle>
+<circle cx="80" cy="200" r="6" fill="red" id="A" data-type="brk" ><title> Node: A 
+ Component: brk </title> </circle>
+<circle cx="80" cy="320" r="6" fill="#39FF14" id="B" data-type="disc" ><title> Node: B 
+ Component: disc </title> </circle>
+<circle cx="80" cy="440" r="6" fill="white" id="C" data-type="wire" ><title> Node: C 
+ Component: wire </title> </circle>
+<circle cx="80" cy="560" r="6" fill="purple" id="D" data-type="reg" ><title> Node: D 
+ Component: reg </title> </circle>
+<circle cx="200" cy="680" r="6" fill="white" id="E" data-type="wire" ><title> Node: E 
+ Component: wire </title> </circle>
+<circle cx="80" cy="800" r="6" fill="white" id="F" data-type="wire" ><title> Node: F 
+ Component: wire </title> </circle>
+<circle cx="80" cy="920" r="6" fill="white" id="G" data-type="wire" ><title> Node: G 
+ Component: wire </title> </circle>
+<circle cx="80" cy="1040" r="6" fill="#39FF14" id="Tie1" data-type="disc" ><title> Node: Tie1 
+ Component: disc </title> </circle>
+<circle cx="320" cy="680" r="6" fill="orange" id="E1" data-type="rec" ><title> Node: E1 
+ Component: rec </title> </circle>
+<circle cx="440" cy="680" r="6" fill="white" id="E2" data-type="wire" ><title> Node: E2 
+ Component: wire </title> </circle>
+<circle cx="560" cy="680" r="6" fill="white" id="E3" data-type="wire" ><title> Node: E3 
+ Component: wire </title> </circle>
+<circle cx="680" cy="680" r="6" fill="white" id="E4" data-type="wire" ><title> Node: E4 
+ Component: wire </title> </circle>
+<circle cx="800" cy="680" r="6" fill="white" id="E5" data-type="wire" ><title> Node: E5 
+ Component: wire </title> </circle>
+<circle cx="920" cy="680" r="6" fill="#39FF14" id="Tie2" data-type="disc" ><title> Node: Tie2 
+ Component: disc </title> </circle>
+</svg>
